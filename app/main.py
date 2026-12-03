@@ -223,7 +223,9 @@ async def code_assist(payload: dict = Body(...)):
     answer = ""
     choices = result.get("choices", [])
     if choices and isinstance(choices[0], dict):
-        answer = choices[0].get("message", {}).get("content", "")
+        message = choices[0].get("message", {})
+        if isinstance(message, dict):
+            answer = message.get("content", "")
     return {
         "assistant": "MS CODE AI",
         "mode": "suggestion_only",
