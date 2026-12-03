@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#07172d">
+  <title>MS CODE AI</title>
+  <style>
+    :root{color-scheme:dark;--bg:#07172d;--panel:#102744;--panel2:#0b2039;--line:#294765;--blue:#45a4ff;--text:#eff6ff;--muted:#a8bfd6;--green:#38d6a0;--red:#ff7e86}
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(150deg,#07172d,#0c2542 55%,#08182e);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+    header{padding:20px max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left));border-bottom:1px solid var(--line);background:#07172deF;position:sticky;top:0;z-index:3;backdrop-filter:blur(12px)}
+    .brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#1688ed,#64c7ff);display:grid;place-items:center;font-weight:900;color:#03172d;font-size:18px}
+    h1{font-size:19px;margin:0;letter-spacing:.3px}.sub{font-size:12px;color:var(--muted);margin-top:3px}
+    main{max-width:1100px;margin:0 auto;padding:18px 14px 40px;display:grid;gap:14px}
+    .card{background:linear-gradient(160deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:17px;padding:15px;box-shadow:0 12px 28px #0002}
+    .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{min-width:0}.grow{flex:1}
+    label{font-size:12px;color:var(--muted);display:block;margin:0 0 6px}
+    input,select,textarea{width:100%;padding:11px 12px;border-radius:11px;border:1px solid #365674;background:#071a30;color:var(--text);font:inherit;outline:none}
+    input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 2px #45a4ff22}
+    textarea{min-height:245px;resize:vertical;font:13px ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.55}
+    button{border:1px solid #367fbd;background:linear-gradient(135deg,#147ed5,#319fe9);color:white;border-radius:11px;padding:10px 14px;font-weight:700;font-size:13px;cursor:pointer}
+    button.secondary{background:#142f4b;border-color:#355776;color:#ddecff}button:disabled{opacity:.5;cursor:wait}
+    .muted{color:var(--muted);font-size:12px;line-height:1.5}.status{font-size:12px;color:var(--muted);margin-top:9px}.status.ok{color:var(--green)}.status.err{color:var(--red)}
+    .grid{display:grid;grid-template-columns:1fr;gap:14px}.files{display:flex;flex-direction:column;gap:6px;max-height:250px;overflow:auto;margin-top:12px}
+    .file{width:100%;text-align:left;background:#0a1e35;border:1px solid transparent;color:#dcecff;font-weight:500;overflow-wrap:anywhere}
+    .file.active{border-color:var(--blue);background:#133455}
+    .result{white-space:pre-wrap;overflow-wrap:anywhere;background:#06172a;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:90px;max-height:420px;overflow:auto;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+    .section-title{font-size:14px;font-weight:800;margin:0 0 12px}.badge{font-size:11px;padding:4px 8px;border-radius:20px;background:#163b5a;color:#a9d8ff}
+    @media(min-width:760px){main{padding:24px 20px 48px}.grid{grid-template-columns:290px minmax(0,1fr)}.files{max-height:470px}header{padding-left:max(22px,calc((100vw - 1060px)/2));padding-right:max(22px,calc((100vw - 1060px)/2))}}
+  </style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">MS</div><div><h1>MS CODE AI</h1><div class="sub">ESPACE DE PROGRAMMATION ASSISTÉ PAR IA</div></div><span class="badge">BÊTA</span></div></header>
+<main>
+  <section class="card">
+    <div class="row"><div class="grow"><div class="section-title">Connexion au serveur</div><div class="muted">Entre l'adresse de ton serveur et ta clé API. La clé reste dans la session de ce navigateur.</div></div><span id="connectionBadge" class="badge">Hors ligne</span></div>
+    <div class="row" style="margin-top:13px">
+      <div class="grow" style="flex:2"><label for="apiBase">Adresse de l'API</label><input id="apiBase" autocomplete="url" placeholder="https://ton-serveur.example.com"></div>
+      <div class="grow" style="flex:2"><label for="apiKey">Clé API</label><input id="apiKey" type="password" autocomplete="off" placeholder="Ta clé Bearer"></div>
+      <button id="connectBtn">Connecter</button>
+    </div>
+    <div id="connectionStatus" class="status">L'interface est prête. Connecte un serveur FastAPI MS CODE AI.</div>
+  </section>
+
+  <div class="grid">
+    <aside class="card">
+      <div class="section-title">Mes projets</div>
+      <label for="projectSelect">Projet actif</label>
+      <select id="projectSelect"><option value="">Connecte-toi pour afficher les projets</option></select>
+      <div class="row" style="margin-top:9px"><input id="newProject" class="grow" placeholder="Nom du nouveau projet" maxlength="64"><button id="createProjectBtn" class="secondary">Créer</button></div>
+      <div class="row" style="margin-top:18px"><div class="section-title grow" style="margin:0">Fichiers</div><button id="refreshFilesBtn" class="secondary">Actualiser</button></div>
+      <div id="fileList" class="files"><div class="muted">Aucun fichier chargé.</div></div>
+      <p class="muted" style="margin-top:14px">Les fichiers restent dans le stockage persistant du serveur. Limite actuelle : 512 Ko par fichier.</p>
+    </aside>
+
+    <section class="card">
+      <div class="row"><div class="section-title grow">Éditeur de fichiers</div><span class="badge">UTF-8</span></div>
+      <div class="row">
+        <div class="grow"><label for="filePath">Chemin du fichier</label><input id="filePath" placeholder="src/main.py"></div>
+        <button id="saveFileBtn">Enregistrer</button>
+      </div>
+      <label for="fileContent" style="margin-top:12px">Contenu</label>
+      <textarea id="fileContent" spellcheck="false" placeholder="Sélectionne un fichier ou saisis un nouveau contenu ici…"></textarea>
+      <div class="muted" style="margin-top:7px">L'assistant propose du code. Tu peux examiner sa réponse puis modifier et enregistrer le fichier toi-même.</div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="row"><div class="section-title grow">Assistant de programmation</div><span class="badge">Suggestions uniquement</span></div>
+    <div class="row">
+      <div class="grow" style="flex:2"><label for="modelSelect">Modèle IA</label><select id="modelSelect"><option value="default">Modèle par défaut</option></select></div>
+    </div>
+    <label for="prompt" style="margin-top:12px">Que souhaites-tu faire ?</label>
+    <textarea id="prompt" style="min-height:105px;font-family:inherit" placeholder="Exemple : explique ce fichier, trouve les bugs, puis propose une correction avec le code complet."></textarea>
+    <div class="row" style="margin-top:10px"><button id="askBtn">Demander à MS CODE AI</button><span class="muted">Le fichier ouvert est envoyé comme contexte.</span></div>
+    <div id="answer" class="result" style="margin-top:12px">La réponse de l'assistant apparaîtra ici.</div>
+    <div id="assistStatus" class="status"></div>
+  </section>
+  <p class="muted">Sécurité : aucun terminal ou lancement automatique de commandes n'est disponible dans cette version. Ne colle jamais une clé API dans un projet ou dans le code d'un fichier.</p>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let activeProject = "";
+  let activeFile = "";
+  let models = [];
+  const cleanBase = () => $("apiBase").value.trim().replace(/\/+$/, "");
+  const api = async (path, options = {}) => {
+    const base = cleanBase();
+    const key = $("apiKey").value || sessionStorage.getItem("ms_code_ai_key") || "";
+    if (!base || !key) throw new Error("Renseigne l'adresse de l'API et la clé Bearer.");
+    const headers = Object.assign({"Authorization":"Bearer " + key}, options.headers || {});
+    if (options.body) headers["Content-Type"] = "application/json";
+    const response = await fetch(base + path, Object.assign({}, options, {headers}));
+    const body = await response.text();
+    let data;
+    try { data = body ? JSON.parse(body) : {}; } catch (_) { data = {detail: body}; }
+    if (!response.ok) throw new Error(data.detail || ("Erreur HTTP " + response.status));
+    return data;
+  };
+  const showStatus = (id, message, ok) => {
+    $(id).textContent = message;
+    $(id).className = "status " + (ok === true ? "ok" : ok === false ? "err" : "");
+  };
+  const setConnected = ok => {
+    $("connectionBadge").textContent = ok ? "Connecté" : "Hors ligne";
+    $("connectionBadge").style.color = ok ? "#38d6a0" : "#a9d8ff";
+  };
+  async function loadModels() {
+    const data = await api("/v1/models");
+    models = (data.data || []).filter(m => m.modality === "text" && m.configured);
+    const select = $("modelSelect");
+    select.replaceChildren();
+    const def = document.createElement("option");
+    def.value = "default"; def.textContent = "Automatique (local puis secours cloud)";
+    select.appendChild(def);
+    models.forEach(model => {
+      const option = document.createElement("option");
+      option.value = model.id;
+      option.textContent = model.id + " — " + model.runtime;
+      select.appendChild(option);
+    });
+  }
+  async function loadProjects() {
+    const data = await api("/v1/code/projects");
+    const select = $("projectSelect");
+    const previous = activeProject;
+    select.replaceChildren();
+    const empty = document.createElement("option");
+    empty.value = ""; empty.textContent = data.projects.length ? "Choisir un projet" : "Aucun projet";
+    select.appendChild(empty);
+    data.projects.forEach(name => {
+      const option = document.createElement("option");
+      option.value = name; option.textContent = name; select.appendChild(option);
+    });
+    if (data.projects.includes(previous)) select.value = previous;
+    else if (data.projects.length) select.value = data.projects[0];
+    activeProject = select.value;
+    await loadFiles();
+  }
+  async function loadFiles() {
+    const list = $("fileList");
+    list.replaceChildren();
+    if (!activeProject) { list.textContent = "Crée ou sélectionne un projet."; return; }
+    const data = await api("/v1/code/projects/" + encodeURIComponent(activeProject) + "/files");
+    if (!data.files.length) { list.textContent = "Ce projet ne contient aucun fichier."; return; }
+    data.files.forEach(file => {
+      const button = document.createElement("button");
+      button.className = "file" + (file.path === activeFile ? " active" : "");
+      button.textContent = file.path + " · " + file.size + " o";
+      button.addEventListener("click", () => openFile(file.path));
+      list.appendChild(button);
+    });
+  }
+  async function openFile(path) {
+    const data = await api("/v1/code/projects/" + encodeURIComponent(activeProject) + "/file?path=" + encodeURIComponent(path));
+    activeFile = data.path;
+    $("filePath").value = data.path;
+    $("fileContent").value = data.content;
+    await loadFiles();
+  }
+  $("connectBtn").addEventListener("click", async () => {
+    const key = $("apiKey").value.trim();
+    if (!key) { showStatus("connectionStatus", "Ajoute ta clé API.", false); return; }
+    sessionStorage.setItem("ms_code_ai_key", key);
+    if (!$("apiBase").value.trim()) $("apiBase").value = window.location.origin;
+    try {
+      await loadModels();
+      await loadProjects();
+      setConnected(true);
+      showStatus("connectionStatus", "Connexion réussie. Tes projets sont chargés.", true);
+    } catch (error) { setConnected(false); showStatus("connectionStatus", error.message, false); }
+  });
+  $("createProjectBtn").addEventListener("click", async () => {
+    const name = $("newProject").value.trim();
+    try {
+      await api("/v1/code/projects", {method:"POST", body:JSON.stringify({name})});
+      activeProject = name; activeFile = "";
+      $("newProject").value = "";
+      await loadProjects();
+      showStatus("connectionStatus", "Projet créé : " + name, true);
+    } catch (error) { showStatus("connectionStatus", error.message, false); }
+  });
+  $("projectSelect").addEventListener("change", async event => {
+    activeProject = event.target.value; activeFile = "";
+    $("filePath").value = ""; $("fileContent").value = "";
+    try { await loadFiles(); } catch (error) { showStatus("connectionStatus", error.message, false); }
+  });
+  $("refreshFilesBtn").addEventListener("click", async () => {
+    try { await loadFiles(); showStatus("connectionStatus", "Liste des fichiers actualisée.", true); }
+    catch (error) { showStatus("connectionStatus", error.message, false); }
+  });
+  $("saveFileBtn").addEventListener("click", async () => {
+    const path = $("filePath").value.trim();
+    try {
+      const data = await api("/v1/code/projects/" + encodeURIComponent(activeProject) + "/file", {
+        method:"PUT", body:JSON.stringify({path, content:$("fileContent").value})
+      });
+      activeFile = path;
+      await loadFiles();
+      showStatus("connectionStatus", "Fichier enregistré (" + data.bytes + " octets).", true);
+    } catch (error) { showStatus("connectionStatus", error.message, false); }
+  });
+  $("askBtn").addEventListener("click", async () => {
+    const prompt = $("prompt").value.trim();
+    if (!prompt) { showStatus("assistStatus", "Écris d'abord une demande.", false); return; }
+    $("askBtn").disabled = true; $("answer").textContent = "Analyse en cours…";
+    try {
+      const files = $("filePath").value.trim() ? [{path:$("filePath").value.trim(), content:$("fileContent").value}] : [];
+      const data = await api("/v1/code/assist", {
+        method:"POST",
+        body:JSON.stringify({prompt, files, model:$("modelSelect").value})
+      });
+      $("answer").textContent = data.answer || JSON.stringify(data.result, null, 2);
+      showStatus("assistStatus", "Proposition reçue. Aucun fichier n'a été modifié automatiquement.", true);
+    } catch (error) {
+      $("answer").textContent = error.message;
+      showStatus("assistStatus", error.message, false);
+    } finally { $("askBtn").disabled = false; }
+  });
+  $("apiBase").value = window.location.origin;
+  const saved = sessionStorage.getItem("ms_code_ai_key");
+  if (saved) $("apiKey").value = saved;
+})();
+</script>
+</body>
+</html>
