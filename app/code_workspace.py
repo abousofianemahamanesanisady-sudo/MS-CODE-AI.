@@ -47,7 +47,7 @@ def safe_file(project: Path, relative: str, create_parent: bool = False) -> Path
         raise HTTPException(400, "Chemin de fichier invalide.")
 
     rel = Path(relative)
-    if rel.is_absolute() or any(part in {"", ".", ".."} for part in rel.parts):
+    if not rel.parts or rel.is_absolute() or any(part in {"", ".", ".."} for part in rel.parts):
         raise HTTPException(400, "Chemin de fichier invalide.")
 
     # Walk one directory at a time: never create folders through a symlink.
@@ -56,10 +56,10 @@ def safe_file(project: Path, relative: str, create_parent: bool = False) -> Path
         parent = parent / part
         if parent.is_symlink():
             raise HTTPException(400, "Lien symbolique ou chemin interdit.")
-        if create_parent:
-            parent.mkdir(exist_ok=True)
         if parent.exists() and not parent.is_dir():
             raise HTTPException(400, "Un dossier attendu est un fichier.")
+        if create_parent and not parent.exists():
+            parent.mkdir()
         if parent.exists() and not _inside(parent.resolve(), project):
             raise HTTPException(400, "Chemin hors du projet interdit.")
 
