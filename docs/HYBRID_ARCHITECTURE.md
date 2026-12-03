@@ -1,35 +1,38 @@
-# MS NEXUS AI — Architecture hybride autonome (phase 1)
+# MS CODE AI — Architecture hybride
 
 ## Principe
 
-MS NEXUS AI utilise en priorité des modèles open source exécutés sur des machines contrôlées par le projet. Aucun fournisseur commercial d'IA n'est appelé par défaut. Le cloud désigne ici des nœuds d'inférence auto-hébergés, pas une API GPT/Gemini/Claude.
+MS CODE AI réutilise une passerelle FastAPI et un runtime edge-first pour router les requêtes vers des modèles open source exécutés sur des machines contrôlées par le projet. Un endpoint cloud privé compatible vLLM/llama.cpp peut servir de secours.
 
-## Couches
+## Couches existantes
 
-1. **NEXUS Gateway** : API FastAPI, authentification, routage et contrats d'API.
-2. **NEXUS Runtime** : registre des modèles et adaptateurs par modalité.
-3. **Edge Runtime** : Ollama sur un ordinateur ou serveur local.
-4. **Cloud Runtime** : nœuds GPU auto-hébergés (par exemple vLLM pour le texte), configurables derrière le réseau privé.
-5. **Media Workers** : nœuds séparés pour diffusion d'images, audio et vidéo. Ils ne sont annoncés comme configurés que si leur URL existe.
-6. **MS CONNECT** : connecteurs signés vers les applications autorisées, dont MS DIGITAL NETWORK.
-7. **Data & Training** : stockage des conversations autorisées, jeux de données versionnés, évaluation et fine-tuning. Les données privées ne deviennent jamais automatiquement des données d'entraînement.
+1. **Gateway** : API FastAPI, authentification et contrats d'API.
+2. **Runtime** : registre de modèles et adaptateurs texte.
+3. **Edge Runtime** : Ollama sur un ordinateur ou serveur.
+4. **Cloud Runtime** : nœud GPU auto-hébergé, par exemple vLLM.
+5. **Media Workers** : points d'intégration séparés pour image, audio et vidéo; ils nécessitent encore des moteurs configurés.
+6. **MS CONNECT** : connecteur signé existant vers MS DIGITAL NETWORK.
 
-## Chemin d'une requête texte
+## Parcours d'une requête
 
-Client → API Key MS NEXUS → Runtime local Ollama → réponse. La future étape ajoutera un routage explicite vers un nœud cloud GPU auto-hébergé si le nœud edge est indisponible ou si la charge le justifie.
+Client → clé API → Gateway → Runtime local Ollama → réponse. Le routage vers le nœud cloud dépend de sa configuration et de la disponibilité du nœud edge.
 
-## Déploiement progressif
+## Évolution nécessaire pour un véritable agent de code
 
-- API seule : démarre sans fournisseur commercial, mais le chat renvoie 503 tant qu'aucun runtime local n'est relié.
-- Profil `local-ai` : lance Ollama dans Docker ; télécharger ensuite un modèle avec `docker compose exec ollama ollama pull llama3.2:3b`.
-- Pour le cloud/edge : définir `LOCAL_TEXT_BASE_URL` vers le nœud Ollama accessible depuis l'API. Utiliser un VPN ou réseau privé, TLS et une authentification forte entre machines.
-- Diagnostic : `GET /admin/runtime` (clé `X-Admin-Key`) vérifie l'accessibilité des nœuds texte sans afficher leurs URL ni leurs secrets.
-- Image, audio et vidéo : déployer des workers auto-hébergés compatibles avec les routes documentées. Ces modules restent non configurés tant que leurs moteurs ne sont pas installés.
+Le runtime actuel ne doit pas être confondu avec un agent autonome complet. Les composants suivants restent à développer et vérifier :
 
-## MS CONNECT
+- gestionnaire de projets et explorateur de fichiers;
+- lecture et écriture de fichiers avec contrôle des chemins autorisés;
+- génération de patchs avec aperçu et validation;
+- terminal sandboxé avec limites CPU, mémoire, durée et réseau;
+- exécution des tests et restitution des journaux;
+- interface web mobile et historique des tâches;
+- intégrations multi-fournisseurs additionnelles (Groq, OpenRouter, Hugging Face, NVIDIA) si leurs API et licences le permettent.
 
-Le premier adaptateur envoie des événements à `/api/integrations/ms-nexus/events` sur MS DIGITAL NETWORK avec HMAC SHA-256 et horodatage. Le service destinataire doit implémenter et vérifier ce contrat avant que la connexion puisse être considérée comme opérationnelle. Configurer les secrets uniquement dans les variables d'environnement du serveur.
+## Sécurité
 
-## Limites honnêtes
+Exécuter le terminal dans un conteneur isolé, limiter les dossiers accessibles, ne jamais exposer les secrets au modèle ou au navigateur, appliquer une authentification forte et conserver un journal des opérations. Utiliser un réseau privé/VPN et TLS pour les nœuds d'inférence.
 
-Cette phase fournit la structure et le premier adaptateur de texte local, pas un modèle entraîné par MS NEXUS, ni un moteur local image/audio/vidéo complet. Les performances et le volume dépendent du matériel, du stockage, de la mémoire GPU et de la concurrence. Aucune génération infinie ou gratuite n'est promise.
+## Limites
+
+Cette architecture constitue une base runtime et non un produit équivalent à Claude Code déjà terminé. Les capacités image/audio/vidéo ne sont actives que si leurs workers existent et sont configurés. Les performances dépendent du matériel et de la concurrence.
