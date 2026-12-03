@@ -79,6 +79,78 @@ async def ms_digital_network_event(payload: dict = Body(...)):
         raise HTTPException(422, "Fournissez un événement texte et un objet data.")
     return await send_event(s.ms_dn_base_url, s.ms_dn_webhook_secret, event, data)
 
+
+from pathlib import Path
+from .code_workspace import workspace_root, project_dir, safe_file, list_project_files, MAX_FILE_BYTES
+
+@app.get("/v1/code/projects", dependencies=[Depends(require_api_key)])
+async def code_list_projects():
+    root = workspace_root(s.code_workspace_root)
+    return {"projects": sorted(p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink())}
+
+@app.post("/v1/code/projects", dependencies=[Depends(require_api_key)])
+async def code_create_project(payload: dict = Body(...)):
+    name = payload.get("name")
+    if not isinstance(name, str):
+        raise HTTPException(422, "Le champ name est obligatoire.")
+    target = project_dir(workspace_root(s.code_workspace_root), name, create=True)
+    return {"created": True, "project": target.name}
+
+@app.get("/v1/code/projects/{project}/files", dependencies=[Depends(require_api_key)])
+async def code_list_files(project: str):
+    folder = project_dir(workspace_root(s.code_workspace_root), project)
+    return {"project": project, "files": list_project_files(folder)}
+
+@app.get("/v1/code/projects/{project}/file", dependencies=[Depends(require_api_key)])
+async def code_read_file(project: str, path: str):
+    folder = project_dir(workspace_root(s.code_workspace_root), project)
+    target = safe_file(folder, path)
+    if not target.is_file():
+        raise HTTPException(404, "Fichier introuvable.")
+    if target.stat().st_size > MAX_FILE_BYTES:
+        raise HTTPException(413, "Fichier trop volumineux (limite 512 Ko).")
+    try:
+        content = target.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(415, "Seuls les fichiers texte UTF-8 sont pris en charge.") from exc
+    return {"project": project, "path": path, "content": content}
+
+@app.put("/v1/code/projects/{project}/file", dependencies=[Depends(require_api_key)])
+async def code_write_file(project: str, payload: dict = Body(...)):
+    path, content = payload.get("path"), payload.get("content")
+    if not isinstance(path, str) or not isinstance(content, str):
+        raise HTTPException(422, "Les champs path et content doivent être du texte.")
+    encoded = content.encode("utf-8")
+    if len(encoded) > MAX_FILE_BYTES:
+        raise HTTPException(413, "Fichier trop volumineux (limite 512 Ko).")
+    folder = project_dir(workspace_root(s.code_workspace_root), project)
+    target = safe_file(folder, path, create_parent=True)
+    if target.exists() and not target.is_file():
+        raise HTTPException(400, "La cible n'est pas un fichier.")
+    target.write_text(content, encoding="utf-8")
+    return {"saved": True, "project": project, "path": path, "bytes": len(encoded)}
+
+@app.post("/v1/code/assist", dependencies=[Depends(require_api_key)])
+async def code_assist(payload: dict = Body(...)):
+    prompt, files = payload.get("prompt"), payload.get("files", [])
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 12000:
+        raise HTTPException(422, "Le prompt doit contenir entre 1 et 12000 caractères.")
+    if not isinstance(files, list) or len(files) > 12:
+        raise HTTPException(422, "Fournissez au maximum 12 fichiers de contexte.")
+    context = []
+    for item in files:
+        if not isinstance(item, dict) or not isinstance(item.get("path"), str) or not isinstance(item.get("content"), str):
+            raise HTTPException(422, "Chaque fichier doit contenir path et content.")
+        if len(item["content"]) > 20000:
+            raise HTTPException(413, "Un fichier de contexte dépasse 20000 caractères.")
+        context.append("FICHIER: " + item["path"] + "\\n" + item["content"])
+    messages = [
+        {"role": "system", "content": "Tu es MS CODE AI, assistant de programmation. Réponds en français. Analyse le contexte. Donne un plan puis des modifications avec chemins de fichiers. Ne prétends jamais avoir écrit, exécuté ou testé des fichiers. N'exécute aucune commande. Signale les hypothèses et risques."},
+        {"role": "user", "content": "DEMANDE:\\n" + prompt + "\\n\\nCONTEXTE DU PROJET:\\n" + "\\n\\n".join(context)}
+    ]
+    result = await hybrid_chat({"model": payload.get("model", "default"), "messages": messages, "temperature": 0.2}, s)
+    return {"assistant": "MS CODE AI", "mode": "suggestion_only", "applied": False, "result": result}
+
 @app.get("/admin/runtime", dependencies=[Depends(require_admin_key)])
 async def admin_runtime():
     """Probe configured self-hosted inference nodes without exposing their URLs or secrets."""
