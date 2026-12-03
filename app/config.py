@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     app_name: str = "MS CODE AI"
     environment: str = "development"
     runtime_mode: str = "hybrid"
-    database_url: str = "sqlite:///./data/ms_code_ai.db"
+    database_url: str = "sqlite:///./data/ms_nexus.db"
     msnexus_api_keys: str = "change-this-key"
     admin_api_key: str = "change-admin-key"
     local_text_base_url: str = "http://ollama:11434"
