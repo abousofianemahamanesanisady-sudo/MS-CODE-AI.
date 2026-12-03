@@ -1,10 +1,14 @@
 from functools import lru_cache
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
 
 class Settings(BaseSettings):
     app_name: str = "MS CODE AI"
     environment: str = "development"
-    runtime_mode: str = "hybrid"\n    code_workspace_root: str = "/data/projects"
+    runtime_mode: str = "hybrid"
+    code_workspace_root: str = "/data/projects"
+    ai_providers_json: str = "[]"
     database_url: str = "sqlite:///./data/ms_nexus.db"
     msnexus_api_keys: str = "change-this-key"
     admin_api_key: str = "change-admin-key"
@@ -26,11 +30,18 @@ class Settings(BaseSettings):
     ms_dn_base_url: str = ""
     ms_dn_webhook_secret: str = ""
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
     @property
-    def api_keys(self): return {v.strip() for v in self.msnexus_api_keys.split(",") if v.strip()}
+    def api_keys(self):
+        return {v.strip() for v in self.msnexus_api_keys.split(",") if v.strip()}
+
     @property
-    def allowed_origins(self): return [v.strip() for v in self.cors_origins.split(",") if v.strip()]
+    def allowed_origins(self):
+        return [v.strip() for v in self.cors_origins.split(",") if v.strip()]
+
 
 @lru_cache
-def get_settings(): return Settings()
+def get_settings():
+    return Settings()
