@@ -19,7 +19,7 @@ s = get_settings()
 initialize_database()
 app = FastAPI(title=s.app_name, version="2.2.0", description="Runtime hybride autonome edge/cloud auto-hébergé")
 app.add_middleware(CORSMiddleware, allow_origins=s.allowed_origins, allow_credentials=False,
-                   allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type", "X-Admin-Key"])
+                   allow_methods=["GET", "POST", "PUT"], allow_headers=["Authorization", "Content-Type", "X-Admin-Key"])
 
 @app.get("/")
 async def root():
