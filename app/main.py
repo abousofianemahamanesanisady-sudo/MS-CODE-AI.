@@ -27,7 +27,7 @@ async def root():
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "ms-nexus-api", "version": "2.2.0", "runtime": s.runtime_mode}
+    return {"status": "ok", "service": "ms-code-ai-api", "version": "2.2.0", "runtime": s.runtime_mode}
 
 @app.get("/v1/models", dependencies=[Depends(require_api_key)])
 async def models():
