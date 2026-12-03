@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     app_name: str = "MS CODE AI"
     environment: str = "development"
-    runtime_mode: str = "hybrid"
+    runtime_mode: str = "hybrid"\n    code_workspace_root: str = "/data/projects"
     database_url: str = "sqlite:///./data/ms_nexus.db"
     msnexus_api_keys: str = "change-this-key"
     admin_api_key: str = "change-admin-key"
