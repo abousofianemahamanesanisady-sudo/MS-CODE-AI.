@@ -2,37 +2,50 @@
 
 ## Principe
 
-MS CODE AI réutilise une passerelle FastAPI et un runtime edge-first pour router les requêtes vers des modèles open source exécutés sur des machines contrôlées par le projet. Un endpoint cloud privé compatible vLLM/llama.cpp peut servir de secours.
+MS CODE AI réutilise une passerelle FastAPI et un runtime hybride. Il peut appeler un moteur Ollama contrôlé par le projet, un nœud cloud privé compatible OpenAI, ou des fournisseurs API compatibles OpenAI déclarés côté serveur.
 
-## Couches existantes
+## Couches
 
-1. **Gateway** : API FastAPI, authentification et contrats d'API.
-2. **Runtime** : registre de modèles et adaptateurs texte.
-3. **Edge Runtime** : Ollama sur un ordinateur ou serveur.
-4. **Cloud Runtime** : nœud GPU auto-hébergé, par exemple vLLM.
-5. **Media Workers** : points d'intégration séparés pour image, audio et vidéo; ils nécessitent encore des moteurs configurés.
-6. **MS CONNECT** : connecteur signé existant vers MS DIGITAL NETWORK.
+1. **Gateway** : FastAPI, authentification Bearer et contrats API.
+2. **Interface mobile** : HTML/CSS/JavaScript servi à la racine /.
+3. **Workspace** : projets et fichiers texte isolés par répertoire, chemins contrôlés, limite de 512 Ko par fichier.
+4. **Runtime local** : Ollama via /api/chat.
+5. **Runtime cloud privé** : nœud compatible OpenAI Chat Completions configuré comme secours du runtime local.
+6. **Fournisseurs API** : liste AI_PROVIDERS_JSON, avec identifiant, URL HTTPS, secret et modèles autorisés.
+7. **Media Workers** : intégrations séparées pour image, audio et vidéo; chacune nécessite un moteur valide.
+8. **MS CONNECT** : connecteur existant vers MS DIGITAL NETWORK.
 
-## Parcours d'une requête
+## Routage texte
 
-Client → clé API → Gateway → Runtime local Ollama → réponse. Le routage vers le nœud cloud dépend de sa configuration et de la disponibilité du nœud edge.
+- model=default : Ollama local en premier; si le moteur local échoue et qu'un endpoint cloud privé est configuré, le routeur tente le nœud cloud.
+- model=provider-id/model-id : le routeur envoie la requête vers le fournisseur API correspondant.
+- La liste des modèles expose uniquement les modèles distants déclarés dans la configuration et marque les autres runtimes selon leur configuration.
 
-## Évolution nécessaire pour un véritable agent de code
+## Interface et opérations fichiers
 
-Le runtime actuel ne doit pas être confondu avec un agent autonome complet. Les composants suivants restent à développer et vérifier :
+L'interface propose une connexion, la création de projets, une liste de fichiers, un éditeur texte et un assistant. Les routes de workspace sont protégées par la clé API. Les chemins absolus, traversées .. et liens symboliques sont refusés. Les suggestions IA sont retournées pour validation manuelle; aucun fichier n'est remplacé automatiquement.
 
-- gestionnaire de projets et explorateur de fichiers;
-- lecture et écriture de fichiers avec contrôle des chemins autorisés;
-- génération de patchs avec aperçu et validation;
+## Évolution vers un agent autonome
+
+Ces fonctions ne sont pas incluses dans le MVP actuel :
+
+- application contrôlée de patchs avec aperçu/diff et confirmation;
 - terminal sandboxé avec limites CPU, mémoire, durée et réseau;
-- exécution des tests et restitution des journaux;
-- interface web mobile et historique des tâches;
-- intégrations multi-fournisseurs additionnelles (Groq, OpenRouter, Hugging Face, NVIDIA) si leurs API et licences le permettent.
+- exécution de tests dans le sandbox et restitution des journaux;
+- historique des sessions et restauration de versions;
+- déploiement et intégration continue pilotés depuis l'interface.
+
+Le terminal exige un environnement isolé dédié. Ne pas exécuter du code généré dans le conteneur API ou sur l'hôte principal.
 
 ## Sécurité
 
-Exécuter le terminal dans un conteneur isolé, limiter les dossiers accessibles, ne jamais exposer les secrets au modèle ou au navigateur, appliquer une authentification forte et conserver un journal des opérations. Utiliser un réseau privé/VPN et TLS pour les nœuds d'inférence.
+- Secrets fournisseurs conservés côté serveur, jamais dans le navigateur.
+- URL distante HTTPS obligatoire pour les fournisseurs compatibles.
+- Workspace limité au répertoire configuré.
+- Authentification sur toutes les routes de l'espace de code.
+- TLS recommandé pour l'API publique; limiter les origines CORS et l'accès aux routes d'administration.
+- Les instructions contenues dans les fichiers d'un projet sont traitées comme des données non fiables.
 
 ## Limites
 
-Cette architecture constitue une base runtime et non un produit équivalent à Claude Code déjà terminé. Les capacités image/audio/vidéo ne sont actives que si leurs workers existent et sont configurés. Les performances dépendent du matériel et de la concurrence.
+Cette version est une base de programmation assistée et non un remplacement complet de Claude Code. Elle ne possède pas de terminal, ne teste pas les projets et n'applique pas automatiquement les changements. Les performances dépendent de l'hébergement, du modèle, des quotas et du nombre de requêtes.
