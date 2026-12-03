@@ -48,3 +48,15 @@ Le routage actuel ne fournit pas encore à lui seul un agent de code complet ave
 ## État réel
 
 Cette version est le rebranding initial et la base runtime existante. Elle n'est pas encore un agent de programmation complet, et aucune nouvelle interface d'édition, sandbox ou capacité de déploiement n'est revendiquée comme achevée. Les tests et le déploiement restent à valider.
+
+
+## Premières fonctions de l'espace de code (branche de développement)
+
+- `GET /v1/code/projects` : liste les projets.
+- `POST /v1/code/projects` avec `{"name":"mon-projet"}` : crée un espace.
+- `GET /v1/code/projects/{project}/files` : liste les fichiers.
+- `GET /v1/code/projects/{project}/file?path=README.md` : lit un fichier UTF-8.
+- `PUT /v1/code/projects/{project}/file` avec `{"path":"README.md","content":"..."}` : enregistre un fichier.
+- `POST /v1/code/assist` : demande une proposition de code avec contexte; ne modifie aucun fichier automatiquement.
+
+Toutes ces routes nécessitent la clé Bearer API. Les chemins sont confinés au dossier de projet, les liens symboliques sont refusés et les fichiers sont limités à 512 Ko. Le terminal d'exécution n'est volontairement pas activé : il doit être fourni par un sandbox isolé avant toute exécution de commandes non fiables.
