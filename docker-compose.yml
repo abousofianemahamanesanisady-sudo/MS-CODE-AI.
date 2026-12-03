@@ -2,12 +2,14 @@ services:
   api:
     build: .
     restart: unless-stopped
-    ports: ["8000:8000"]
+    ports:
+      - "8000:8000"
     env_file: .env
     environment:
       DATABASE_URL: sqlite:////data/ms_nexus.db
+      CODE_WORKSPACE_ROOT: /data/projects
     volumes:
-      - nexus_data:/data\n    environment:\n      CODE_WORKSPACE_ROOT: /data/projects
+      - nexus_data:/data
 
   video-worker:
     build: .
