@@ -54,7 +54,7 @@ const HTML = [
 "function showTab(tab){['files','editor','terminal'].forEach(t=>{$(t+'Tab').classList.toggle('hide',t!==tab);document.querySelector('[data-tab='+t+']').classList.toggle('active',t===tab)})}",
 "async function login(){token=$('accessKey').value.trim();try{await api('/api/models');sessionStorage.setItem('ms_code_ai_token',token);$('loginModal').classList.remove('open');$('accountStatus').textContent='Connecté · session privée';await loadModels();await loadProjects();await loadHistory();status('chatStatus','Bienvenue dans MS CODE AI.','ok')}catch(e){token='';status('loginStatus',e.message,'err')}}",
 "function init(){if(!token){$('loginModal').classList.add('open')}else{api('/api/models').then(async()=>{await loadModels();await loadProjects();await loadHistory();$('accountStatus').textContent='Connecté · session privée'}).catch(()=>{$('loginModal').classList.add('open')})}}",
-"$('loginBtn').onclick=login;$('accessKey').onkeydown=e=>{if(e.key==='Enter')login()};$('sendBtn').onclick=send;$('prompt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};$('newChat').onclick=newChat;$('newProject').onclick=createProject;$('createFileBtn').onclick=createFile;$('saveFile').onclick=saveFile;$('deleteFile').onclick=deleteFile;$('uploadBtn').onclick=()=>$('uploadInput').click();$('uploadInput').onchange=e=>uploadFiles(e.target.files);$('saveProvider').onclick=saveProvider;$('closeProviders').onclick=()=>$('providerModal').classList.remove('open');$('settingsBtn').onclick=$('settingsBtn2').onclick=async()=>{$('providerModal').classList.add('open');await loadProviders()};$('projectSelect').onchange=e=>selectProject(e.target.value);$('panelBtn').onclick=()=>$('rightPanel').classList.toggle('mobileopen');$('menuBtn').onclick=()=>$('sidebar').classList.toggle('mobileopen');$('modelsNav').onclick=async()=>{$('providerModal').classList.add('open');await loadProviders()};$('terminalNav').onclick=()=>{$('rightPanel').classList.add('mobileopen');showTab('terminal')};$('logoutBtn').onclick=()=>{sessionStorage.removeItem('ms_code_ai_token');token='';location.reload()};document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{$('prompt').value=b.dataset.prompt;$('prompt').focus()});init()}init();",
+"$('loginBtn').onclick=login;$('accessKey').onkeydown=e=>{if(e.key==='Enter')login()};$('sendBtn').onclick=send;$('prompt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};$('newChat').onclick=newChat;$('newProject').onclick=createProject;$('createFileBtn').onclick=createFile;$('saveFile').onclick=saveFile;$('deleteFile').onclick=deleteFile;$('uploadBtn').onclick=()=>$('uploadInput').click();$('uploadInput').onchange=e=>uploadFiles(e.target.files);$('saveProvider').onclick=saveProvider;$('closeProviders').onclick=()=>$('providerModal').classList.remove('open');$('settingsBtn').onclick=$('settingsBtn2').onclick=async()=>{$('providerModal').classList.add('open');await loadProviders()};$('projectSelect').onchange=e=>selectProject(e.target.value);$('panelBtn').onclick=()=>$('rightPanel').classList.toggle('mobileopen');$('menuBtn').onclick=()=>$('sidebar').classList.toggle('mobileopen');$('modelsNav').onclick=async()=>{$('providerModal').classList.add('open');await loadProviders()};$('terminalNav').onclick=()=>{$('rightPanel').classList.add('mobileopen');showTab('terminal')};$('logoutBtn').onclick=()=>{sessionStorage.removeItem('ms_code_ai_token');token='';location.reload()};document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{$('prompt').value=b.dataset.prompt;$('prompt').focus()});init()",
 "})();",
 "</script></body></html>"
 ].join("\n");
@@ -208,7 +208,7 @@ async function callAI(env,model,messages,tools,providers){
   for(const c of candidates.slice(0,8)){
     try{
       let result;
-      if(c.kind==="workers") result=await env.AI.run(c.model,{messages,tools,tool_choice:"auto",max_tokens:4096,temperature:0.2});
+      if(c.kind==="workers") result=await env.AI.run(c.model,{messages,tools,tool_choice:"auto",max_tokens:4096,temperature:0.2,reasoning_effort:"medium"});
       else result=await callProvider(c.provider,c.model,messages,tools);
       const choices=result.choices||result.response?.choices;
       if(!Array.isArray(choices)||!choices.length) throw new Error("Réponse de modèle sans choix exploitable.");
@@ -276,6 +276,18 @@ async function handle(request,env){
   if(!path.startsWith("/api/")) return json({error:"Not found"},404);
   if(!(await authorize(request,env))) return json({error:"Clé d'accès invalide."},401);
 
+  if(path==="/api/diagnostics"&&method==="GET"){
+    const result=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM projects) AS projects,(SELECT COUNT(*) FROM conversations) AS conversations,(SELECT COUNT(*) FROM messages) AS messages,(SELECT COUNT(*) FROM providers WHERE active=1) AS providers").first();
+    return json({
+      authenticated:true,
+      access_secret:!!env.APP_ACCESS_KEY,
+      encryption_secret:!!env.PROVIDER_ENCRYPTION_KEY,
+      ai_binding:!!env.AI,
+      d1_binding:!!env.DB,
+      r2_binding:!!env.UPLOADS,
+      counts:result||{}
+    });
+  }
   if(path==="/api/models"&&method==="GET"){
     const providers=await providerRows(env);
     const list=BUILTIN_MODELS.map(m=>({id:m.id,label:m.label,provider:m.provider,price:m.price}));
