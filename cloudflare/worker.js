@@ -221,9 +221,9 @@ async function callAI(env,model,messages,tools,providers){
   const error=new Error("Tous les modèles configurés ont échoué. Vérifie les quotas, les clés et la configuration des fournisseurs.");
   error.failures=failures;throw error;
 }
-async function agent(env,projectId,conversationId,userText,attachments,selectedModel){
+async function agent(env,projectId,conversationId,userText,attachments,selectedModel,userMessageId){
   const project=projectId?await getProject(env,projectId):null;
-  const prior=await env.DB.prepare("SELECT role,content FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 18").bind(conversationId).all();
+  const prior=await env.DB.prepare("SELECT role,content FROM messages WHERE conversation_id=? AND id!=? ORDER BY created_at DESC LIMIT 18").bind(conversationId,userMessageId).all();
   const history=(prior.results||[]).reverse().map(m=>({role:m.role,content:m.content}));
   let attachmentContext="";
   for(const id of attachments||[]){
@@ -235,10 +235,11 @@ async function agent(env,projectId,conversationId,userText,attachments,selectedM
   }
   const messages=[{role:"system",content:systemPrompt(project)}].concat(history);
   messages.push({role:"user",content:userText+attachmentContext});
-  const providers=await providerRows(env);const activities=[];let modelUsed="";let answer="";
+  const providers=await providerRows(env);const activities=[];let modelUsed="";let answer="";let fallbackUsed=false;const fallbackErrors=[];
   for(let step=0;step<8;step++){
     const called=await callAI(env,selectedModel,messages,toolsForAI(),providers);
     modelUsed=called.model;
+    if(called.failures&&called.failures.length){fallbackUsed=true;fallbackErrors.push(...called.failures);}
     const choice=called.result.choices[0];const message=choice.message||{};
     messages.push(message);
     const calls=message.tool_calls||[];
@@ -254,7 +255,7 @@ async function agent(env,projectId,conversationId,userText,attachments,selectedM
     if(step===7) answer="Limite de tours de l'agent atteinte. Les opérations effectuées sont listées ci-dessus; demande-lui de continuer.";
   }
   if(!answer) answer="L'agent a terminé les outils disponibles.";
-  return {answer,modelUsed,activities};
+  return {answer,modelUsed,activities,fallbackUsed,fallbackErrors};
 }
 
 async function handle(request,env){
@@ -305,12 +306,13 @@ async function handle(request,env){
       conversationId=uuid();
       await env.DB.prepare("INSERT INTO conversations(id,project_id,title) VALUES(?,?,?)").bind(conversationId,body.project_id||null,text.slice(0,90)).run();
     }
-    await env.DB.prepare("INSERT INTO messages(id,conversation_id,role,content,model) VALUES(?,?,?,?,?)").bind(uuid(),conversationId,"user",text,body.model||"default").run();
+    const userMessageId=uuid();
+    await env.DB.prepare("INSERT INTO messages(id,conversation_id,role,content,model) VALUES(?,?,?,?,?)").bind(userMessageId,conversationId,"user",text,body.model||"default").run();
     try{
-      const result=await agent(env,body.project_id||null,conversationId,text,body.attachments||[],body.model||"default");
+      const result=await agent(env,body.project_id||null,conversationId,text,body.attachments||[],body.model||"default",userMessageId);
       await env.DB.prepare("INSERT INTO messages(id,conversation_id,role,content,model) VALUES(?,?,?,?,?)").bind(uuid(),conversationId,"assistant",result.answer,result.modelUsed).run();
       await env.DB.prepare("UPDATE conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(conversationId).run();
-      return json({conversation_id:conversationId,answer:result.answer,model_used:result.modelUsed,activities:result.activities,fallback_used:result.activities.length>0});
+      return json({conversation_id:conversationId,answer:result.answer,model_used:result.modelUsed,activities:result.activities,fallback_used:result.fallbackUsed,fallback_errors:result.fallbackErrors.slice(0,8)});
     }catch(e){
       return json({error:String(e.message||e),failures:e.failures||[]},503);
     }
