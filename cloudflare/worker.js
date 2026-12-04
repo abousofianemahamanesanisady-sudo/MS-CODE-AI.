@@ -6,7 +6,7 @@ const BUILTIN_MODELS = [
 const MAX_FILE = 1024 * 1024;
 const MAX_UPLOAD = 8 * 1024 * 1024;
 const HTML = [
-"<!doctype html><html lang='fr'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name='theme-color' content='#080d18'><title>MS CODE AI</title>",
+"<!doctype html><html lang='fr'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name='theme-color' content='#080d18'><meta name='apple-mobile-web-app-capable' content='yes'><meta name='apple-mobile-web-app-status-bar-style' content='black-translucent'><link rel='manifest' href='/manifest.webmanifest'><title>MS CODE AI</title>",
 "<style>",
 ":root{color-scheme:dark;--bg:#080d18;--panel:#0e1727;--panel2:#111e32;--line:#25344c;--text:#edf3ff;--muted:#94a6bf;--gold:#e4b75f;--blue:#4ba7ff;--green:#40d6a2;--red:#ff777f}",
 "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,system-ui,sans-serif;height:100dvh;overflow:hidden}",
@@ -34,7 +34,7 @@ const HTML = [
 "const api=async(path,opts={})=>{const headers=Object.assign({},opts.headers||{});if(token)headers.Authorization='Bearer '+token;if(opts.body instanceof FormData){}else if(opts.body){headers['Content-Type']='application/json';opts.body=JSON.stringify(opts.body)}const res=await fetch(path,Object.assign({},opts,{headers}));const text=await res.text();let data={};try{data=text?JSON.parse(text):{}}catch(e){data={error:text}}if(!res.ok)throw new Error(data.error||data.detail||('HTTP '+res.status));return data};",
 "function status(id,msg,kind){$(id).textContent=msg||'';$(id).className='status '+(kind||'')}",
 "function bubble(role,content,meta,activity){const box=document.createElement('div');box.className='bubble '+role;const avatar=document.createElement('div');avatar.className='avatar';avatar.textContent=role==='user'?'SO':'MS';const wrap=document.createElement('div');const m=document.createElement('div');m.className='meta';m.textContent=meta|| (role==='user'?'TOI':'MS CODE AI');wrap.appendChild(m);if(activity&&activity.length){const a=document.createElement('div');a.className='activity';a.textContent=activity.join(' · ');wrap.appendChild(a)}const c=document.createElement('div');c.className='content';c.textContent=content;wrap.appendChild(c);box.append(avatar,wrap);$('chat').appendChild(box);$('chat').scrollTop=$('chat').scrollHeight}",
-"function clearWelcome(){$('chat').querySelector('.welcome')?.remove()}",
+"function clearWelcome(){$('chat').querySelector('.welcome')?.classList.add('hide')}",
 "async function loadModels(){const d=await api('/api/models');models=d.models||[];const s=$('modelSelect');s.replaceChildren();const o=document.createElement('option');o.value='default';o.textContent='Auto · bascule intelligente';s.appendChild(o);models.forEach(m=>{const x=document.createElement('option');x.value=m.id;x.textContent=m.label||m.id;s.appendChild(x)})}",
 "async function loadProjects(){const d=await api('/api/projects');const list=$('projectList');const sel=$('projectSelect');list.replaceChildren();sel.replaceChildren();const opt=document.createElement('option');opt.value='';opt.textContent='Choisir un projet';sel.appendChild(opt);(d.projects||[]).forEach(p=>{const b=document.createElement('button');b.textContent='▣ '+p.name;b.className=p.id===projectId?'active':'';b.onclick=()=>selectProject(p.id);list.appendChild(b);const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o)});sel.value=projectId}",
 "async function selectProject(id){projectId=id;conversationId='';currentFile='';$('filePath').value='';$('fileContent').value='';await loadProjects();await loadFiles();await loadHistory();status('chatStatus','Projet sélectionné.','ok')}",
@@ -73,7 +73,7 @@ const TOOLSET = [
 function json(data,status=200,headers={}) {
   return new Response(JSON.stringify(data),{status,headers:Object.assign({"content-type":"application/json; charset=utf-8","cache-control":"no-store"},headers)});
 }
-function html() { return new Response(HTML,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin"}}); }
+function html() { return new Response(HTML,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}}); }
 function uuid(){return crypto.randomUUID();}
 function slug(s){return typeof s==="string" && /^[a-z0-9][a-z0-9_-]{1,47}$/.test(s);}
 function safePath(path){
@@ -205,7 +205,7 @@ async function callAI(env,model,messages,tools,providers){
   }
   for(const m of BUILTIN_MODELS) if(!candidates.some(c=>c.kind==="workers"&&c.model===m.id)) candidates.push({kind:"workers",model:m.id});
   for(const p of providers) for(const m of p.models) if(!candidates.some(c=>c.kind==="provider"&&c.provider.id===p.id&&c.model===m)) candidates.push({kind:"provider",provider:p,model:m});
-  for(const c of candidates){
+  for(const c of candidates.slice(0,8)){
     try{
       let result;
       if(c.kind==="workers") result=await env.AI.run(c.model,{messages,tools,tool_choice:"auto",max_tokens:4096,temperature:0.2});
@@ -244,7 +244,7 @@ async function agent(env,projectId,conversationId,userText,attachments,selectedM
     messages.push(message);
     const calls=message.tool_calls||[];
     if(!calls.length){answer=message.content||"";break}
-    for(const call of calls){
+    for(const call of calls.slice(0,8)){
       const name=call.function?.name||"";
       let args={};try{args=JSON.parse(call.function?.arguments||"{}")}catch(e){}
       let output;
@@ -262,7 +262,17 @@ async function handle(request,env){
   const url=new URL(request.url);const path=url.pathname;const method=request.method;
   if(method==="OPTIONS") return new Response(null,{status:204,headers:{"access-control-allow-origin":url.origin,"access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":"Authorization,Content-Type","access-control-max-age":"86400"}});
   if(path==="/"&&method==="GET") return html();
-  if(path==="/health") return json({ok:true,service:"MS CODE AI",version:"0.9.0"});
+  if(path==="/manifest.webmanifest"&&method==="GET") return json({
+    name:"MS CODE AI",
+    short_name:"MS CODE",
+    start_url:"/",
+    display:"standalone",
+    background_color:"#080d18",
+    theme_color:"#080d18",
+    description:"Espace de programmation IA de MS DIGITAL NETWORK",
+    icons:[]
+  },200,{"content-type":"application/manifest+json; charset=utf-8"});
+  if(path==="/health") return json({ok:true,service:"MS CODE AI",version:"0.9.1"});
   if(!path.startsWith("/api/")) return json({error:"Not found"},404);
   if(!(await authorize(request,env))) return json({error:"Clé d'accès invalide."},401);
 
